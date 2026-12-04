@@ -573,23 +573,60 @@
       cardAnimList.push({ holder, baseY: 0, sign: explodeDirSign });
     }
 
-    // Load all 4 Meshopt-compressed KiCad 10 GLBs in parallel!
+    // =========================================================================
+    // ON-DEMAND RENDERING + STATIC SHADOW CACHE (60 FPS MOBILE, 0% IDLE GPU)
+    // =========================================================================
+    let rafId = null;
+    let idleFrames = 0;
+    const prevCamPos = new THREE.Vector3();
+    const prevTarget = new THREE.Vector3();
+
+    function refreshShadows() {
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    function requestRender() {
+      idleFrames = 0;
+      if (!rafId) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
+    }
+
+    controls.addEventListener('change', requestRender);
+
+    // Load all 4 compressed KiCad 10 GLBs in parallel (Meshopt 3.96MB w/ automatic quantized fallback!)
     const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    const V = 'v=20261204b';
+    const V = 'v=20261204c';
     const files = [
-      { key: 'main',   url: `./dol3-main-board.glb?${V}`,      label: 'Main Board (4L)' },
-      { key: 'exp',    url: `./dol3-expansion-board.glb?${V}`, label: 'Expansion Board (4L)' },
-      { key: 'driver', url: `./dol3-driver-card.glb?${V}`,     label: 'DC Motor Driver Card' },
-      { key: 'servo',  url: `./dol3-servo-card.glb?${V}`,      label: 'Dual Servo BEC Card' },
+      { key: 'main',   base: './dol3-main-board',      label: 'Main Board (4L)' },
+      { key: 'exp',    base: './dol3-expansion-board', label: 'Expansion Board (4L)' },
+      { key: 'driver', base: './dol3-driver-card',     label: 'DC Motor Driver Card' },
+      { key: 'servo',  base: './dol3-servo-card',      label: 'Dual Servo BEC Card' },
     ];
     const loaded = {};
     let doneCount = 0;
 
     async function loadAll() {
+      let useOpt = false;
+      try {
+        await MeshoptDecoder.ready;
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        useOpt = true;
+      } catch (e) {
+        console.warn('MeshoptDecoder unavailable, using standard quantized GLBs:', e);
+      }
+
       loaderMsg.textContent = 'Streaming compressed 3D PCB assemblies (4 boards in parallel)…';
       await Promise.all(files.map(async f => {
-        const gltf = await loader.loadAsync(f.url);
+        const primaryUrl = `${f.base}${useOpt ? '.opt.glb' : '.glb'}?${V}`;
+        let gltf;
+        try {
+          gltf = await loader.loadAsync(primaryUrl);
+        } catch (err) {
+          if (!useOpt) throw err;
+          console.warn(`Opt GLB fallback for ${f.key}:`, err);
+          gltf = await loader.loadAsync(`${f.base}.glb?${V}`);
+        }
         loaded[f.key] = gltf.scene;
         doneCount++;
         bar.style.width = `${(doneCount / files.length) * 100}%`;
@@ -623,27 +660,6 @@
       loaderMsg.textContent = 'Error loading 3D models: ' + err.message;
       console.error(err);
     });
-
-    // =========================================================================
-    // ON-DEMAND RENDERING + STATIC SHADOW CACHE (60 FPS MOBILE, 0% IDLE GPU)
-    // =========================================================================
-    let rafId = null;
-    let idleFrames = 0;
-    const prevCamPos = new THREE.Vector3();
-    const prevTarget = new THREE.Vector3();
-
-    function refreshShadows() {
-      renderer.shadowMap.needsUpdate = true;
-    }
-
-    function requestRender() {
-      idleFrames = 0;
-      if (!rafId) {
-        rafId = requestAnimationFrame(renderLoop);
-      }
-    }
-
-    controls.addEventListener('change', requestRender);
 
     // =========================================================================
     // INTERACTIVE CONTROLS
