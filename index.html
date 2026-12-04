@@ -443,22 +443,38 @@
       gltfScene.updateMatrixWorld(true);
 
       const buckets = new Map(); // key -> { mat, geos: [] }
+      const instMat = new THREE.Matrix4();
+      const worldMat = new THREE.Matrix4();
+
+      function pushBaked(baseGeo, matrix, key, mat) {
+        const clean = baseGeo.clone();
+        clean.applyMatrix4(matrix);
+        if (!clean.attributes.normal) clean.computeVertexNormals();
+        if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
+        buckets.get(key).geos.push(clean);
+      }
+
       gltfScene.traverse(obj => {
         if (!obj.isMesh || !obj.material || !obj.geometry) return;
         const { key, mat } = getCompMaterial(obj.material);
         let g = obj.geometry.clone();
         if (g.index) g = g.toNonIndexed();
-        // Keep strictly Float32 position + normal so applyMatrix4 & mergeGeometries never truncate Int16!
-        const pos = toFloat32Attr(g.attributes.position);
-        const norm = g.attributes.normal ? toFloat32Attr(g.attributes.normal) : null;
-        const clean = new THREE.BufferGeometry();
-        clean.setAttribute('position', pos);
-        if (norm) clean.setAttribute('normal', norm);
+        // Dequantize Int16/Int8 KHR_mesh_quantization attributes to Float32 BEFORE matrix bake!
+        const base = new THREE.BufferGeometry();
+        base.setAttribute('position', toFloat32Attr(g.attributes.position));
+        if (g.attributes.normal) base.setAttribute('normal', toFloat32Attr(g.attributes.normal));
         g.dispose();
-        clean.applyMatrix4(obj.matrixWorld);
-        if (!norm) clean.computeVertexNormals();
-        if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
-        buckets.get(key).geos.push(clean);
+
+        if (obj.isInstancedMesh) {
+          for (let i = 0; i < obj.count; i++) {
+            obj.getMatrixAt(i, instMat);
+            worldMat.multiplyMatrices(obj.matrixWorld, instMat);
+            pushBaked(base, worldMat, key, mat);
+          }
+        } else {
+          pushBaked(base, obj.matrixWorld, key, mat);
+        }
+        base.dispose();
       });
 
       const group = new THREE.Group();
@@ -598,7 +614,7 @@
     // =========================================================================
     const gltfLoader = new GLTFLoader();
     const texLoader = new THREE.TextureLoader();
-    const V = 'v=20261204f';
+    const V = 'v=20261204g';
     const boardsMeta = [
       { key: 'main',   base: 'dol3-main-board',      label: 'Main Board (4L)' },
       { key: 'exp',    base: 'dol3-expansion-board', label: 'Expansion Board (4L)' },
