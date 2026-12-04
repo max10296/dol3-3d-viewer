@@ -7,108 +7,106 @@
   <style>
     :root {
       --bg1: #111827;
-      --bg2: #070b14;
-      --panel: rgba(15, 23, 42, 0.82);
+      --bg2: #060911;
+      --panel: rgba(15, 23, 42, 0.84);
       --border: rgba(148, 163, 184, 0.22);
-      --text: #f8fafc;
+      --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #22c55e;
       --accent2: #38bdf8;
     }
     body.light {
       --bg1: #f8fafc;
-      --bg2: #dce4ef;
+      --bg2: #cbd5e1;
       --panel: rgba(255, 255, 255, 0.88);
-      --border: rgba(15, 23, 42, 0.13);
+      --border: rgba(15, 23, 42, 0.12);
       --text: #0f172a;
       --muted: #475569;
+      --accent: #15803d;
+      --accent2: #0284c7;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: radial-gradient(circle at 50% 38%, var(--bg1) 0%, var(--bg2) 100%);
-      color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 48% 36%, var(--bg1) 0%, var(--bg2) 100%);
+      color: var(--text);
+      transition: background 0.35s ease;
     }
     #canvas-wrap { position: fixed; inset: 0; }
-    canvas { display: block; width: 100%; height: 100%; }
 
-    /* Header Badge */
     #header {
-      position: fixed; top: 14px; left: 14px; z-index: 20;
-      background: var(--panel); backdrop-filter: blur(14px);
-      border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px 16px; max-width: 420px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-radius: 12px; padding: 12px 16px; max-width: 390px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.18);
     }
     #header h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 8px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    #header h1 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
     #header p { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
     .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
     .badge {
-      font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-      background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.32);
+      font-size: 10px; font-weight: 600; padding: 2.5px 7px; border-radius: 99px;
+      background: rgba(34, 197, 94, 0.14); color: var(--accent);
+      border: 1px solid rgba(34, 197, 94, 0.30);
     }
-    body.light .badge { color: #15803d; background: rgba(34, 197, 94, 0.12); }
-    .badge.blue { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
-    body.light .badge.blue { color: #0369a1; }
+    .badge.blue {
+      background: rgba(56, 189, 248, 0.14); color: var(--accent2);
+      border-color: rgba(56, 189, 248, 0.30);
+    }
 
-    /* Controls Panel */
     #controls {
-      position: fixed; top: 14px; right: 14px; z-index: 20;
-      width: 278px; max-height: calc(100vh - 28px); overflow-y: auto;
-      background: var(--panel); backdrop-filter: blur(14px);
-      border: 1px solid var(--border); border-radius: 14px;
-      padding: 13px 15px; box-shadow: 0 12px 32px rgba(0,0,0,0.28);
-      transition: transform 0.25s ease;
+      position: fixed; top: 14px; right: 14px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-radius: 12px; padding: 12px 14px; width: 256px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+      max-height: calc(100vh - 28px); overflow-y: auto;
     }
-    #controls.collapsed { transform: translateX(calc(100% + 20px)); }
+    #controls.collapsed { display: none; }
     #toggle-hud {
-      position: fixed; bottom: 16px; right: 16px; z-index: 25;
+      display: none; position: fixed; bottom: 14px; right: 14px; z-index: 20;
       background: var(--panel); color: var(--text); border: 1px solid var(--border);
-      border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 600;
-      cursor: pointer; backdrop-filter: blur(10px); display: none;
+      border-radius: 10px; padding: 8px 13px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .sec-title {
-      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.9px;
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px;
       color: var(--muted); margin: 11px 0 6px;
     }
-    .sec-title:first-child { margin-top: 2px; }
+    .sec-title:first-child { margin-top: 0; }
     .slider-row { display: flex; align-items: center; gap: 8px; }
-    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
     .slider-val { font-size: 11px; font-weight: 700; min-width: 34px; text-align: right; color: var(--accent2); }
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .btn {
       background: rgba(148, 163, 184, 0.12); color: var(--text);
       border: 1px solid var(--border); border-radius: 8px;
       padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
-      transition: all 0.15s; text-align: center;
+      transition: all 0.15s ease;
     }
-    .btn:hover { background: rgba(56, 189, 248, 0.2); border-color: var(--accent2); }
-    .btn.active { background: rgba(34, 197, 94, 0.22); border-color: var(--accent); color: #4ade80; }
-    body.light .btn.active { color: #15803d; }
+    .btn:hover { background: rgba(56, 189, 248, 0.18); border-color: var(--accent2); }
+    .btn.active { background: rgba(34, 197, 94, 0.18); border-color: var(--accent); color: var(--accent); }
 
-    /* PCB Soldermask Swatches */
     .swatch-row { display: flex; gap: 8px; align-items: center; }
     .swatch {
       flex: 1; height: 24px; border-radius: 7px; cursor: pointer;
       border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s;
-      font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.7);
-      display: flex; align-items: center; justify-content: center;
+      font-size: 9.5px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.65);
     }
     .swatch:hover { transform: translateY(-1px); }
-    .swatch.active { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.3); }
+    .swatch.active { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
 
-    .chk {
+    label.chk {
       display: flex; align-items: center; gap: 8px; font-size: 12px;
-      padding: 4px 0; cursor: pointer; user-select: none;
+      padding: 3.5px 0; cursor: pointer; user-select: none;
     }
-    .chk input { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+    label.chk input { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
 
     #hint {
-      position: fixed; bottom: 14px; left: 14px; z-index: 15;
-      background: var(--panel); backdrop-filter: blur(10px);
-      border: 1px solid var(--border); border-radius: 999px;
+      position: fixed; bottom: 14px; left: 14px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(8px); border-radius: 9px;
       padding: 6px 13px; font-size: 11px; color: var(--muted);
     }
 
@@ -116,7 +114,7 @@
       position: fixed; inset: 0; z-index: 50;
       background: #0b101b; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 14px;
-      transition: opacity 0.4s ease;
+      transition: opacity 0.35s ease;
     }
     #loader.hidden { opacity: 0; pointer-events: none; }
     .loader-title { font-size: 18px; font-weight: 700; color: #f8fafc; }
@@ -145,7 +143,7 @@
   <div id="loader">
     <div class="loader-title">Dol3 Modular RC System — 3D Studio Assembly</div>
     <div class="bar-bg"><div class="bar-fill" id="bar"></div></div>
-    <div class="loader-sub" id="loader-msg">Loading native KiCad 10 real 3D PCB models…</div>
+    <div class="loader-sub" id="loader-msg">Loading lightweight 3D PCB assemblies (~1.9 MB)…</div>
   </div>
 
   <div id="canvas-wrap"></div>
@@ -208,6 +206,7 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
     const wrap = document.getElementById('canvas-wrap');
     const bar = document.getElementById('bar');
@@ -216,10 +215,10 @@
     const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth < 768;
 
     // =========================================================================
-    // PHOTOREALISTIC STUDIO RENDERER & 3-POINT LIGHTING RIG
+    // JLCPCB / ALTIUM-365 STYLE ULTRA-FAST STUDIO RENDERER (110k tris, ~110 DCs)
     // =========================================================================
     const scene = new THREE.Scene();
-    scene.background = null; // Use clean CSS radial studio backdrop!
+    scene.background = null;
 
     const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 2000);
     camera.position.set(105, 68, 105);
@@ -233,23 +232,21 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSoftwareGL ? 1.0 : (isMobile ? 1.25 : 1.5)));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = 1.04;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = !isSoftwareGL;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.shadowMap.autoUpdate = false; // Static shadow map: re-bake only when geometry moves!
+    renderer.shadowMap.autoUpdate = false; // Static shadow map: 0 shadow draw calls while orbiting!
     wrap.appendChild(renderer.domElement);
 
-    // Subtle Studio IBL reflections for brushed gold pins, ESP32 RF shield & glossy soldermask
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.60;
+    scene.environmentIntensity = 0.58;
 
-    // 3-Point Studio Light Rig (Key + Cool Rim + Warm Underside Fill)
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.48);
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.52);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.85);
+    const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.75);
     keyLight.position.set(95, 165, 110);
     keyLight.castShadow = !isSoftwareGL;
     const shadowRes = isMobile ? 512 : 1024;
@@ -264,37 +261,43 @@
     keyLight.shadow.normalBias = 0.04;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.80);
     rimLight.position.set(-120, 80, -110);
     scene.add(rimLight);
 
-    const underFill = new THREE.DirectionalLight(0xf1f5f9, 0.95);
+    const underFill = new THREE.DirectionalLight(0xf1f5f9, 0.92);
     underFill.position.set(-70, -140, 80);
     scene.add(underFill);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
+    controls.dampingFactor = 0.08;
     controls.minDistance = 24;
     controls.maxDistance = 360;
     controls.target.set(0, -5, 0);
 
-    // Subtle soft studio contact shadow plane well below bottom cards
     const shadowFloor = new THREE.Mesh(
       new THREE.PlaneGeometry(340, 340),
       new THREE.ShadowMaterial({ opacity: 0.16 })
     );
     shadowFloor.rotation.x = -Math.PI / 2;
     shadowFloor.position.y = -46;
-    shadowFloor.receiveShadow = true;
+    shadowFloor.receiveShadow = !isSoftwareGL;
     scene.add(shadowFloor);
 
     // =========================================================================
     // EXACT MECHANICAL ASSEMBLY COORDINATES (1 Three.js unit = 1.000 mm)
     // =========================================================================
     const MAIN_CX = 140.0, MAIN_CZ = 115.0;
-    const GAP_Y = 11.04; // Mated J2 PinHeader (2.54mm) + PinSocket (8.50mm) exact stackup!
+    const GAP_Y = 11.04; // Mated J2 PinHeader (2.54mm) + PinSocket (8.50mm) = M3x11mm standoff
     const SLOT_ZS = [93.27, 107.27, 121.27, 135.27];
+
+    const BOARD_SPECS = {
+      main:   { w: 80.0, t: 1.51, h: 70.0, cx: 140.0, cy: 0.755, cz: 115.0 },
+      exp:    { w: 80.0, t: 1.51, h: 70.0, cx: 140.0, cy: 0.755, cz: 115.0 },
+      driver: { w: 36.0, t: 1.51, h: 19.0, cx: 118.0, cy: 0.755, cz:  89.5 },
+      servo:  { w: 36.0, t: 1.51, h: 19.0, cx: 118.0, cy: 0.755, cz:  89.5 },
+    };
 
     const assembly = new THREE.Group();
     scene.add(assembly);
@@ -303,7 +306,7 @@
     assembly.add(mainGroup);
 
     const expPivot = new THREE.Group();
-    expPivot.rotation.z = Math.PI; // Back-to-back 180 deg flip!
+    expPivot.rotation.z = Math.PI; // Back-to-back 180 deg flip
     expPivot.position.y = -GAP_Y;
     assembly.add(expPivot);
 
@@ -313,7 +316,7 @@
     const expCardsGroup = new THREE.Group();
     expPivot.add(expCardsGroup);
 
-    // Detailed M3x11 mm Hex Brass Standoffs + Chamfers + Stainless M3 Cap Screws
+    // M3x11 mm Hex Brass Standoffs + Stainless M3 Socket Cap Screws
     const standoffsGroup = new THREE.Group();
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a338, metalness: 0.90, roughness: 0.22 });
     const steelMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.88, roughness: 0.24 });
@@ -321,8 +324,8 @@
 
     const hexBodyGeo = new THREE.CylinderGeometry(2.85, 2.85, GAP_Y - 0.5, 6);
     const collarGeo  = new THREE.CylinderGeometry(2.45, 2.85, 0.25, 6);
-    const washerGeo  = new THREE.CylinderGeometry(2.7, 2.7, 0.35, 20);
-    const headGeo    = new THREE.CylinderGeometry(2.35, 2.35, 1.5, 20);
+    const washerGeo  = new THREE.CylinderGeometry(2.7, 2.7, 0.35, 16);
+    const headGeo    = new THREE.CylinderGeometry(2.35, 2.35, 1.5, 16);
     const socketGeo  = new THREE.CylinderGeometry(1.15, 1.15, 0.25, 6);
 
     for (const sx of [-36.5, 36.5]) {
@@ -332,8 +335,7 @@
 
         const body = new THREE.Mesh(hexBodyGeo, brassMat);
         body.position.y = -GAP_Y / 2;
-        body.castShadow = true;
-        body.receiveShadow = true;
+        body.castShadow = !isSoftwareGL;
         g.add(body);
 
         const cTop = new THREE.Mesh(collarGeo, brassMat);
@@ -344,28 +346,24 @@
         cBot.position.y = -GAP_Y + 0.125;
         g.add(cBot);
 
-        // Top M3 stainless screw (on Main Board top at Y=+1.6mm)
         const wTop = new THREE.Mesh(washerGeo, steelMat);
-        wTop.position.y = 1.78;
+        wTop.position.y = 1.72;
         g.add(wTop);
         const hTop = new THREE.Mesh(headGeo, steelMat);
-        hTop.position.y = 2.70;
-        hTop.castShadow = true;
+        hTop.position.y = 2.64;
         g.add(hTop);
         const sTop = new THREE.Mesh(socketGeo, darkHoleMat);
-        sTop.position.y = 3.40;
+        sTop.position.y = 3.34;
         g.add(sTop);
 
-        // Bottom M3 stainless screw (on Expansion Board outer face at Y=-GAP_Y-1.6mm)
         const wBot = new THREE.Mesh(washerGeo, steelMat);
-        wBot.position.y = -GAP_Y - 1.78;
+        wBot.position.y = -GAP_Y - 1.72;
         g.add(wBot);
         const hBot = new THREE.Mesh(headGeo, steelMat);
-        hBot.position.y = -GAP_Y - 2.70;
-        hBot.castShadow = true;
+        hBot.position.y = -GAP_Y - 2.64;
         g.add(hBot);
         const sBot = new THREE.Mesh(socketGeo, darkHoleMat);
-        sBot.position.y = -GAP_Y - 3.40;
+        sBot.position.y = -GAP_Y - 3.34;
         g.add(sBot);
 
         standoffsGroup.add(g);
@@ -374,219 +372,192 @@
     assembly.add(standoffsGroup);
 
     // =========================================================================
-    // TRUE PBR MATERIAL UPGRADER FOR KICAD 10 GLBs
-    // Fixes two glTF export quirks in KiCad 10:
-    //  1) Omitted metallicFactor defaults to 1.0 in glTF -> turns plastics pitch-black!
-    //  2) Transparent FR4 (alpha=0.98) + transparent soldermask (alpha=0.83) fight
-    //     WebGL depth sorting -> turns PCB pale chalky mint!
+    // PBR MATERIAL UPGRADER FOR 3D COMPONENTS (Incl. Silver Metallic ESP32!)
     // =========================================================================
-    const MASK_PRESETS = {
-      green: { mask: 0x0b4b24, fr4: 0x1b2b1e, rough: 0.24, met: 0.08 },
-      black: { mask: 0x14171f, fr4: 0x1a1e24, rough: 0.48, met: 0.05 },
-      blue:  { mask: 0x0a326e, fr4: 0x142238, rough: 0.24, met: 0.08 },
-      red:   { mask: 0x7c141b, fr4: 0x361416, rough: 0.24, met: 0.08 },
-    };
-    const maskMats = [];
-    const fr4Mats  = [];
-
-    function upgradeKiCadMaterial(orig) {
+    const sharedMats = new Map();
+    function getCompMaterial(orig) {
       const c = orig.color;
-      const op = orig.opacity ?? 1.0;
-      const transp = !!orig.transparent;
-
-      // 1) White Silkscreen (F.SilkS / B.SilkS): rgba=[1,1,1,0.9] BLEND
-      if (c.r > 0.92 && c.g > 0.92 && c.b > 0.92) {
-        return new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          metalness: 0.0,
-          roughness: 0.45,
-          transparent: false,
-          opacity: 1.0,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -2,
-        });
-      }
-
-      // 2) Soldermask (F.Mask / B.Mask): glossy fast MeshStandardMaterial (2x faster than Physical clearcoat!)
-      if (transp && op >= 0.70 && op <= 0.90 && c.g > c.r) {
-        const m = new THREE.MeshStandardMaterial({
-          color: MASK_PRESETS.green.mask,
-          metalness: MASK_PRESETS.green.met,
-          roughness: MASK_PRESETS.green.rough,
-          transparent: true,
-          opacity: 0.88,
-          depthWrite: true,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        });
-        maskMats.push(m);
-        return m;
-      }
-
-      // 3) FR4 Substrate Core: rgba=[0.42, 0.45, 0.29, 0.98] BLEND -> MAKE OPAQUE!
-      if (transp && op > 0.92) {
-        const m = new THREE.MeshStandardMaterial({
-          color: MASK_PRESETS.green.fr4,
-          metalness: 0.02,
-          roughness: 0.72,
-          transparent: false,
-          opacity: 1.0,
-          depthWrite: true,
-        });
-        fr4Mats.push(m);
-        return m;
-      }
-
-      // 4) ENIG Gold Pads & Copper Traces: rgba=[0.7, 0.61, 0.0] met=1.0
-      if (orig.metalness > 0.85 && c.r > 0.55 && c.g > 0.45 && c.b < 0.15) {
-        return new THREE.MeshStandardMaterial({
-          color: 0xe6bc4e,
-          metalness: 0.92,
-          roughness: 0.22,
-        });
-      }
-
-      // 5) Plated Hole Barrels / Raw Metal: rgba=[0.5, 0.5, 0.5] met=1.0
-      if (orig.metalness > 0.85 && Math.abs(c.r - c.g) < 0.05 && c.r > 0.4 && c.r < 0.6) {
-        return new THREE.MeshStandardMaterial({
-          color: 0xcbd5e1,
-          metalness: 0.90,
-          roughness: 0.28,
-        });
-      }
-
-      // 6) Component Plastics & Metals (KiCad omits metallicFactor -> defaults to 1.0!)
       const maxC = Math.max(c.r, c.g, c.b);
       const minC = Math.min(c.r, c.g, c.b);
       const sat  = maxC > 0.001 ? (maxC - minC) / maxC : 0;
 
-      // 6a) Dark Black Plastics (IC bodies, ESP32 PCB, Pin Headers/Sockets, Fuse Holder)
+      let key, spec;
       if (maxC < 0.06) {
-        return new THREE.MeshStandardMaterial({
-          color: 0x222730,
-          metalness: 0.04,
-          roughness: 0.44,
-        });
-      }
-      // 6a-2) ESP32-WROOM-32E Brushed Nickel-Silver RF Shield Can (KiCad STEP exports ~[0.114,0.114,0.115]!)
-      if (maxC >= 0.09 && maxC <= 0.25 && sat < 0.06) {
-        return new THREE.MeshStandardMaterial({
-          color: 0xd8dee6,
-          metalness: 0.90,
-          roughness: 0.24,
-        });
-      }
-      if (maxC < 0.16 && sat < 0.15) {
-        return new THREE.MeshStandardMaterial({
-          color: 0x3b4252,
-          metalness: 0.10,
-          roughness: 0.42,
-        });
-      }
-
-      // 6b) Green Screw Terminal Bodies (KF128 / KF350 Phoenix PA66 Green)
-      if (c.g > c.r * 1.6 && c.g > c.b * 1.4) {
-        return new THREE.MeshStandardMaterial({
-          color: 0x16803c,
-          metalness: 0.02,
-          roughness: 0.36,
-        });
-      }
-
-      // 6c) Blue Trimmer Pot (RV1) & Blue Electrolytic Cap Sleeves
-      if (c.b > c.r * 1.8 && c.b > c.g * 1.3) {
-        return new THREE.MeshStandardMaterial({
-          color: 0x1d4ed8,
-          metalness: 0.05,
-          roughness: 0.32,
-        });
+        key = 'black_plastic';
+        spec = { color: 0x222730, metalness: 0.04, roughness: 0.44 };
+      } else if (maxC >= 0.09 && maxC <= 0.25 && sat < 0.06) {
+        // ESP32-WROOM-32E Brushed Nickel-Silver RF Shield Can!
+        key = 'rf_shield_silver';
+        spec = { color: 0xd8dee6, metalness: 0.90, roughness: 0.24 };
+      } else if (maxC < 0.16 && sat < 0.15) {
+        key = 'dark_gray_plastic';
+        spec = { color: 0x3b4252, metalness: 0.10, roughness: 0.42 };
+      } else if (c.g > c.r * 1.6 && c.g > c.b * 1.4) {
+        // Green Screw Terminal Bodies (KF128 / KF350)
+        key = 'phoenix_green';
+        spec = { color: 0x16803c, metalness: 0.02, roughness: 0.36 };
+      } else if (c.b > c.r * 1.8 && c.b > c.g * 1.3) {
+        // Blue Trimpot (RV1) & Electrolytic Cap Sleeves
+        key = 'blue_cap';
+        spec = { color: 0x1d4ed8, metalness: 0.05, roughness: 0.32 };
+      } else if (c.r > 0.35 && c.g > 0.08 && c.g < 0.25 && c.b < 0.08) {
+        key = 'amber_accent';
+        spec = { color: 0xea580c, metalness: 0.05, roughness: 0.35 };
+      } else if (c.r > 0.55 && c.g > 0.38 && c.b < 0.32 && c.r > c.b * 2.0) {
+        // Gold Header Pins
+        key = 'gold_pin';
+        spec = { color: 0xebb93c, metalness: 0.92, roughness: 0.18 };
+      } else if (c.r > c.g * 1.3 && c.r < 0.30 && c.b < 0.12) {
+        // Ceramic MLCC Bodies
+        key = 'mlcc_brown';
+        spec = { color: 0x6e4726, metalness: 0.08, roughness: 0.26 };
+      } else if (maxC > 0.32 && sat < 0.22) {
+        // Tin/Silver Leads, Aluminum Cans, Metal Tabs
+        key = 'silver_metal';
+        spec = { color: 0xd4dbe4, metalness: 0.88, roughness: 0.25 };
+      } else {
+        key = `other_${Math.round(c.r*20)}_${Math.round(c.g*20)}_${Math.round(c.b*20)}`;
+        spec = { color: c.clone(), metalness: 0.10, roughness: 0.45 };
       }
 
-      // 6d) Orange / Amber Trimmer Screw or LED accents
-      if (c.r > 0.35 && c.g > 0.08 && c.g < 0.25 && c.b < 0.08) {
-        return new THREE.MeshStandardMaterial({
-          color: 0xea580c,
-          metalness: 0.05,
-          roughness: 0.35,
-        });
+      if (!sharedMats.has(key)) {
+        sharedMats.set(key, new THREE.MeshStandardMaterial(spec));
       }
-
-      // 6e) Gold-Plated Header Pins (rgba ≈ [0.71, 0.50, 0.21])
-      if (c.r > 0.55 && c.g > 0.38 && c.b < 0.32 && c.r > c.b * 2.0) {
-        return new THREE.MeshStandardMaterial({
-          color: 0xebb93c,
-          metalness: 0.92,
-          roughness: 0.18,
-        });
-      }
-
-      // 6f) Brown Ceramic MLCC Bodies (rgba ≈ [0.12, 0.06, 0.04])
-      if (c.r > c.g * 1.3 && c.r < 0.30 && c.b < 0.12) {
-        return new THREE.MeshStandardMaterial({
-          color: 0x6e4726,
-          metalness: 0.08,
-          roughness: 0.26,
-        });
-      }
-
-      // 6g) Silver/Tin SMD End-Caps, Solder Leads, Aluminum Cans, ESP32 Shield
-      if (maxC > 0.32 && sat < 0.22) {
-        return new THREE.MeshStandardMaterial({
-          color: c.clone().lerp(new THREE.Color(0xe2e8f0), 0.35),
-          metalness: 0.88,
-          roughness: 0.25,
-        });
-      }
-
-      // Fallback: non-metallic satin dielectric so nothing renders pitch-black!
-      return new THREE.MeshStandardMaterial({
-        color: c.clone(),
-        metalness: 0.10,
-        roughness: 0.45,
-      });
+      return { key, mat: sharedMats.get(key) };
     }
 
-    function makeBoardMesh(gltfScene) {
-      const clone = gltfScene.clone(true);
-      clone.scale.setScalar(1000);
-      const cache = new Map();
-      clone.traverse(obj => {
-        if (!obj.isMesh || !obj.material) return;
-        const oldMat = obj.material;
-        // Cull 328k+ hidden internal plated drill-hole barrels (rgba=[0.5,0.5,0.5], met>=0.85) for massive FPS gain!
-        const oc = oldMat.color;
-        if (oc && oldMat.metalness > 0.85 && Math.abs(oc.r - oc.g) < 0.04 && Math.abs(oc.g - oc.b) < 0.04 && oc.r > 0.45 && oc.r < 0.55) {
-          obj.visible = false;
-          return;
+    // Merge all 3D component primitives by PBR material -> cuts draw calls to ~8 per board!
+    function buildMergedComponentTemplate(gltfScene) {
+      gltfScene.scale.setScalar(1000);
+      gltfScene.updateMatrixWorld(true);
+
+      const buckets = new Map(); // key -> { mat, geos: [] }
+      gltfScene.traverse(obj => {
+        if (!obj.isMesh || !obj.material || !obj.geometry) return;
+        const { key, mat } = getCompMaterial(obj.material);
+        let g = obj.geometry.clone();
+        g.applyMatrix4(obj.matrixWorld);
+        if (g.index) g = g.toNonIndexed();
+        // Keep strictly position + normal so mergeGeometries never mismatches attributes
+        for (const attr of Object.keys(g.attributes)) {
+          if (attr !== 'position' && attr !== 'normal') g.deleteAttribute(attr);
         }
-        let newMat = cache.get(oldMat);
-        if (!newMat) {
-          newMat = upgradeKiCadMaterial(oldMat);
-          cache.set(oldMat, newMat);
-        }
-        obj.material = newMat;
-        // Fast selective shadows: only opaque bodies cast shadows; only PCB mask/FR4 receive shadows
-        const isMaskOrFr4 = maskMats.includes(newMat) || fr4Mats.includes(newMat);
-        obj.castShadow = !isSoftwareGL && !newMat.transparent && !newMat.polygonOffset;
-        obj.receiveShadow = !isSoftwareGL && isMaskOrFr4;
-        obj.matrixAutoUpdate = false;
-        obj.updateMatrix();
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
+        buckets.get(key).geos.push(g);
       });
-      return clone;
+
+      const group = new THREE.Group();
+      for (const { mat, geos } of buckets.values()) {
+        const merged = mergeGeometries(geos, false);
+        for (const g of geos) g.dispose();
+        if (merged) {
+          const mesh = new THREE.Mesh(merged, mat);
+          mesh.castShadow = !isSoftwareGL;
+          mesh.receiveShadow = false;
+          mesh.matrixAutoUpdate = false;
+          mesh.updateMatrix();
+          group.add(mesh);
+        }
+      }
+      return group;
     }
 
-    const cardAnimList = [];
-    function mountCard(cardScene, parentGroup, slotPin1X_rel, slotCenterZ_rel, explodeDirSign) {
-      const holder = new THREE.Group();
-      const mesh = makeBoardMesh(cardScene);
-      mesh.rotation.order = 'XYZ';
-      mesh.rotation.set(-Math.PI / 2, Math.PI, 0);
-      mesh.position.set(slotPin1X_rel + 132.44, 111.64, slotCenterZ_rel + 4.14);
-      holder.add(mesh);
-      parentGroup.add(holder);
-      cardAnimList.push({ holder, baseY: 0, sign: explodeDirSign });
+    // =========================================================================
+    // LIVE PCB SOLDERMASK FINISH RECOLORER (Green / Black / Blue / Red)
+    // =========================================================================
+    const MASK_THEMES = {
+      green: { edge: 0x1b3a24, rough: 0.28, lo: [9, 58, 28],  hi: [25, 106, 52] },
+      black: { edge: 0x181c24, rough: 0.48, lo: [18, 21, 28], hi: [40, 46, 56] },
+      blue:  { edge: 0x0f2547, rough: 0.28, lo: [9, 36, 86],  hi: [22, 74, 158] },
+      red:   { edge: 0x451216, rough: 0.28, lo: [92, 14, 20], hi: [162, 26, 36] },
+    };
+    const pcbMatRecords = []; // { topMat, botMat, edgeMat, baseTopImg, baseBotImg, cache: Map }
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+    function makeConfiguredTexture(src, flipBot) {
+      const tex = src instanceof HTMLCanvasElement ? new THREE.CanvasTexture(src) : src;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+      if (flipBot) {
+        tex.center.set(0.5, 0.5);
+        tex.rotation = Math.PI;
+      }
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function recolorMaskCanvas(img, presetName) {
+      const theme = MASK_THEMES[presetName];
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = id.data;
+      const [r0, g0, b0] = theme.lo;
+      const [r1, g1, b1] = theme.hi;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        // Identify emerald green soldermask pixels (leaving white silkscreen & gold/silver pads untouched!)
+        if (g > r + 14 && g > b + 10) {
+          const t = Math.max(0, Math.min(1, (g - 58) / 48));
+          d[i]     = Math.round(r0 + t * (r1 - r0));
+          d[i + 1] = Math.round(g0 + t * (g1 - g0));
+          d[i + 2] = Math.round(b0 + t * (b1 - b0));
+        }
+      }
+      ctx.putImageData(id, 0, 0);
+      return canvas;
+    }
+
+    function createBoardTemplate(key, compScene, topTex, botTex) {
+      const spec = BOARD_SPECS[key];
+      const root = new THREE.Group();
+
+      const tTop = makeConfiguredTexture(topTex, false);
+      const tBot = makeConfiguredTexture(botTex, true);
+
+      const edgeMat = new THREE.MeshStandardMaterial({
+        color: MASK_THEMES.green.edge,
+        roughness: 0.72,
+        metalness: 0.02,
+      });
+      const topMat = new THREE.MeshStandardMaterial({
+        map: tTop,
+        alphaTest: 0.5,
+        roughness: MASK_THEMES.green.rough,
+        metalness: 0.06,
+      });
+      const botMat = new THREE.MeshStandardMaterial({
+        map: tBot,
+        alphaTest: 0.5,
+        roughness: MASK_THEMES.green.rough,
+        metalness: 0.06,
+      });
+
+      const slabGeo = new THREE.BoxGeometry(spec.w, spec.t, spec.h);
+      const slabMesh = new THREE.Mesh(slabGeo, [edgeMat, edgeMat, topMat, botMat, edgeMat, edgeMat]);
+      slabMesh.position.set(spec.cx, spec.cy, spec.cz);
+      slabMesh.castShadow = !isSoftwareGL;
+      slabMesh.receiveShadow = !isSoftwareGL;
+      slabMesh.matrixAutoUpdate = false;
+      slabMesh.updateMatrix();
+      root.add(slabMesh);
+
+      const compGroup = buildMergedComponentTemplate(compScene);
+      root.add(compGroup);
+
+      pcbMatRecords.push({
+        topMat, botMat, edgeMat,
+        baseTopImg: topTex.image,
+        baseBotImg: botTex.image,
+        cache: new Map([['green', { top: tTop, bot: tBot }]]),
+      });
+
+      return root;
     }
 
     // =========================================================================
@@ -598,73 +569,92 @@
     const prevTarget = new THREE.Vector3();
 
     function refreshShadows() {
-      renderer.shadowMap.needsUpdate = true;
+      if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
     }
 
     function requestRender() {
       idleFrames = 0;
-      if (!rafId) {
-        rafId = requestAnimationFrame(renderLoop);
-      }
+      if (!rafId) rafId = requestAnimationFrame(renderLoop);
     }
 
     controls.addEventListener('change', requestRender);
 
-    // Load all 4 compressed KiCad 10 GLBs in parallel (Meshopt 3.96MB w/ automatic quantized fallback!)
-    const loader = new GLTFLoader();
-    const V = 'v=20261204d';
-    const files = [
-      { key: 'main',   base: './dol3-main-board',      label: 'Main Board (4L)' },
-      { key: 'exp',    base: './dol3-expansion-board', label: 'Expansion Board (4L)' },
-      { key: 'driver', base: './dol3-driver-card',     label: 'DC Motor Driver Card' },
-      { key: 'servo',  base: './dol3-servo-card',      label: 'Dual Servo BEC Card' },
+    // =========================================================================
+    // PARALLEL ASSET STREAMING (~1.9 MB TOTAL!)
+    // =========================================================================
+    const gltfLoader = new GLTFLoader();
+    const texLoader = new THREE.TextureLoader();
+    const V = 'v=20261204e';
+    const boardsMeta = [
+      { key: 'main',   base: 'dol3-main-board',      label: 'Main Board (4L)' },
+      { key: 'exp',    base: 'dol3-expansion-board', label: 'Expansion Board (4L)' },
+      { key: 'driver', base: 'dol3-driver-card',     label: 'DC Motor Driver Card' },
+      { key: 'servo',  base: 'dol3-servo-card',      label: 'Dual Servo BEC Card' },
     ];
-    const loaded = {};
-    let doneCount = 0;
+
+    const cardAnimList = [];
+    function mountCard(boardTemplate, parentGroup, slotPin1X_rel, slotCenterZ_rel, explodeDirSign) {
+      const holder = new THREE.Group();
+      const inst = boardTemplate.clone(true);
+      inst.rotation.order = 'XYZ';
+      inst.rotation.set(-Math.PI / 2, Math.PI, 0);
+      inst.position.set(slotPin1X_rel + 132.44, 111.64, slotCenterZ_rel + 4.14);
+      holder.add(inst);
+      parentGroup.add(holder);
+      cardAnimList.push({ holder, baseY: 0, sign: explodeDirSign });
+    }
 
     async function loadAll() {
       let useOpt = false;
       try {
         await MeshoptDecoder.ready;
-        loader.setMeshoptDecoder(MeshoptDecoder);
+        gltfLoader.setMeshoptDecoder(MeshoptDecoder);
         useOpt = true;
       } catch (e) {
-        console.warn('MeshoptDecoder unavailable, using standard quantized GLBs:', e);
+        console.warn('MeshoptDecoder unavailable, falling back to quantized GLB:', e);
       }
 
-      loaderMsg.textContent = 'Streaming compressed 3D PCB assemblies (4 boards in parallel)…';
-      await Promise.all(files.map(async f => {
-        const primaryUrl = `${f.base}${useOpt ? '.opt.glb' : '.glb'}?${V}`;
-        let gltf;
-        try {
-          gltf = await loader.loadAsync(primaryUrl);
-        } catch (err) {
+      let done = 0;
+      const totalSteps = boardsMeta.length * 3;
+      const bump = (msg) => {
+        done++;
+        bar.style.width = `${Math.round((done / totalSteps) * 100)}%`;
+        loaderMsg.textContent = msg;
+      };
+
+      const templates = {};
+      await Promise.all(boardsMeta.map(async b => {
+        const compPrimary = `./${b.base}.comp${useOpt ? '.opt.glb' : '.glb'}?${V}`;
+        const compPromise = gltfLoader.loadAsync(compPrimary).catch(err => {
           if (!useOpt) throw err;
-          console.warn(`Opt GLB fallback for ${f.key}:`, err);
-          gltf = await loader.loadAsync(`${f.base}.glb?${V}`);
-        }
-        loaded[f.key] = gltf.scene;
-        doneCount++;
-        bar.style.width = `${(doneCount / files.length) * 100}%`;
-        loaderMsg.textContent = `Loaded ${f.label} (${doneCount}/${files.length})`;
+          return gltfLoader.loadAsync(`./${b.base}.comp.glb?${V}`);
+        }).then(g => { bump(`Loaded 3D parts: ${b.label}`); return g.scene; });
+
+        const topPromise = texLoader.loadAsync(`./tex-${b.base}-top.webp?${V}`)
+          .then(t => { bump(`Loaded Top PCB: ${b.label}`); return t; });
+        const botPromise = texLoader.loadAsync(`./tex-${b.base}-bot.webp?${V}`)
+          .then(t => { bump(`Loaded Bottom PCB: ${b.label}`); return t; });
+
+        const [compScene, topTex, botTex] = await Promise.all([compPromise, topPromise, botPromise]);
+        templates[b.key] = createBoardTemplate(b.key, compScene, topTex, botTex);
       }));
 
-      const mainMesh = makeBoardMesh(loaded.main);
-      mainMesh.position.set(-MAIN_CX, 0, -MAIN_CZ);
-      mainGroup.add(mainMesh);
+      const mainBoard = templates.main;
+      mainBoard.position.set(-MAIN_CX, 0, -MAIN_CZ);
+      mainGroup.add(mainBoard);
 
-      const expMesh = makeBoardMesh(loaded.exp);
-      expMesh.position.set(-MAIN_CX, 0, -MAIN_CZ);
-      expPivot.add(expMesh);
+      const expBoard = templates.exp;
+      expBoard.position.set(-MAIN_CX, 0, -MAIN_CZ);
+      expPivot.add(expBoard);
 
       const mainTypes = ['driver', 'driver', 'servo', 'servo'];
       SLOT_ZS.forEach((zAbs, i) => {
-        mountCard(loaded[mainTypes[i]], mainCardsGroup, 147.0 - MAIN_CX, zAbs - MAIN_CZ, +1);
+        mountCard(templates[mainTypes[i]], mainCardsGroup, 147.0 - MAIN_CX, zAbs - MAIN_CZ, +1);
       });
 
       const expTypes = ['driver', 'driver', 'servo', 'servo'];
       SLOT_ZS.forEach((zAbs, i) => {
-        mountCard(loaded[expTypes[i]], expCardsGroup, 105.0 - MAIN_CX, zAbs - MAIN_CZ, +1);
+        mountCard(templates[expTypes[i]], expCardsGroup, 105.0 - MAIN_CX, zAbs - MAIN_CZ, +1);
       });
 
       loaderEl.classList.add('hidden');
@@ -695,18 +685,28 @@
     }
     explodeInput.addEventListener('input', updateExplode);
 
-    // PCB Soldermask Finish Switcher
+    // PCB Soldermask Finish Switcher (recolors baked PCB textures cleanly & caches result)
     document.querySelectorAll('[data-mask]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const p = MASK_PRESETS[btn.dataset.mask];
-        if (!p) return;
-        for (const m of maskMats) {
-          m.color.setHex(p.mask);
-          m.roughness = p.rough;
-          m.metalness = p.met;
-        }
-        for (const f of fr4Mats) {
-          f.color.setHex(p.fr4);
+        const name = btn.dataset.mask;
+        const theme = MASK_THEMES[name];
+        if (!theme) return;
+        for (const rec of pcbMatRecords) {
+          let pair = rec.cache.get(name);
+          if (!pair) {
+            pair = {
+              top: makeConfiguredTexture(recolorMaskCanvas(rec.baseTopImg, name), false),
+              bot: makeConfiguredTexture(recolorMaskCanvas(rec.baseBotImg, name), true),
+            };
+            rec.cache.set(name, pair);
+          }
+          rec.topMat.map = pair.top;
+          rec.botMat.map = pair.bot;
+          rec.topMat.roughness = theme.rough;
+          rec.botMat.roughness = theme.rough;
+          rec.edgeMat.color.setHex(theme.edge);
+          rec.topMat.needsUpdate = true;
+          rec.botMat.needsUpdate = true;
         }
         document.querySelectorAll('[data-mask]').forEach(b => b.classList.toggle('active', b === btn));
         requestRender();
