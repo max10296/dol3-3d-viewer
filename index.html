@@ -224,30 +224,35 @@
     const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.5, 2000);
     camera.position.set(105, 68, 105);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: true, powerPreference: 'high-performance' });
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpuStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    const isSoftwareGL = /swiftshader|llvmpipe|software|basic render/i.test(gpuStr);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSoftwareGL ? 1.0 : (isMobile ? 1.25 : 1.5)));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = !isSoftwareGL;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false; // Static shadow map: re-bake only when geometry moves!
     wrap.appendChild(renderer.domElement);
 
-    // Subtle Studio IBL reflections for brushed gold pins, tin leads & clearcoat soldermask
+    // Subtle Studio IBL reflections for brushed gold pins, ESP32 RF shield & glossy soldermask
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = 0.60;
 
     // 3-Point Studio Light Rig (Key + Cool Rim + Warm Underside Fill)
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.45);
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.48);
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.85);
     keyLight.position.set(95, 165, 110);
-    keyLight.castShadow = true;
-    const shadowRes = isMobile ? 1024 : 2048;
+    keyLight.castShadow = !isSoftwareGL;
+    const shadowRes = isMobile ? 512 : 1024;
     keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     keyLight.shadow.camera.near = 20;
     keyLight.shadow.camera.far = 420;
@@ -376,10 +381,10 @@
     //     WebGL depth sorting -> turns PCB pale chalky mint!
     // =========================================================================
     const MASK_PRESETS = {
-      green: { mask: 0x0b4b24, fr4: 0x1b2b1e, clearcoat: 0.72, rough: 0.28 },
-      black: { mask: 0x14171f, fr4: 0x1a1e24, clearcoat: 0.25, rough: 0.52 },
-      blue:  { mask: 0x0a326e, fr4: 0x142238, clearcoat: 0.72, rough: 0.28 },
-      red:   { mask: 0x7c141b, fr4: 0x361416, clearcoat: 0.72, rough: 0.28 },
+      green: { mask: 0x0b4b24, fr4: 0x1b2b1e, rough: 0.24, met: 0.08 },
+      black: { mask: 0x14171f, fr4: 0x1a1e24, rough: 0.48, met: 0.05 },
+      blue:  { mask: 0x0a326e, fr4: 0x142238, rough: 0.24, met: 0.08 },
+      red:   { mask: 0x7c141b, fr4: 0x361416, rough: 0.24, met: 0.08 },
     };
     const maskMats = [];
     const fr4Mats  = [];
@@ -403,16 +408,14 @@
         });
       }
 
-      // 2) Soldermask (F.Mask / B.Mask): rgba=[0.08, 0.20, 0.14, 0.83] BLEND
+      // 2) Soldermask (F.Mask / B.Mask): glossy fast MeshStandardMaterial (2x faster than Physical clearcoat!)
       if (transp && op >= 0.70 && op <= 0.90 && c.g > c.r) {
-        const m = new THREE.MeshPhysicalMaterial({
+        const m = new THREE.MeshStandardMaterial({
           color: MASK_PRESETS.green.mask,
-          metalness: 0.04,
+          metalness: MASK_PRESETS.green.met,
           roughness: MASK_PRESETS.green.rough,
-          clearcoat: MASK_PRESETS.green.clearcoat,
-          clearcoatRoughness: 0.18,
           transparent: true,
-          opacity: 0.87,
+          opacity: 0.88,
           depthWrite: true,
           polygonOffset: true,
           polygonOffsetFactor: -1,
@@ -462,9 +465,17 @@
       // 6a) Dark Black Plastics (IC bodies, ESP32 PCB, Pin Headers/Sockets, Fuse Holder)
       if (maxC < 0.06) {
         return new THREE.MeshStandardMaterial({
-          color: 0x262c36,
+          color: 0x222730,
           metalness: 0.04,
           roughness: 0.44,
+        });
+      }
+      // 6a-2) ESP32-WROOM-32E Brushed Nickel-Silver RF Shield Can (KiCad STEP exports ~[0.114,0.114,0.115]!)
+      if (maxC >= 0.09 && maxC <= 0.25 && sat < 0.06) {
+        return new THREE.MeshStandardMaterial({
+          color: 0xd8dee6,
+          metalness: 0.90,
+          roughness: 0.24,
         });
       }
       if (maxC < 0.16 && sat < 0.15) {
@@ -544,19 +555,24 @@
       clone.traverse(obj => {
         if (!obj.isMesh || !obj.material) return;
         const oldMat = obj.material;
+        // Cull 328k+ hidden internal plated drill-hole barrels (rgba=[0.5,0.5,0.5], met>=0.85) for massive FPS gain!
+        const oc = oldMat.color;
+        if (oc && oldMat.metalness > 0.85 && Math.abs(oc.r - oc.g) < 0.04 && Math.abs(oc.g - oc.b) < 0.04 && oc.r > 0.45 && oc.r < 0.55) {
+          obj.visible = false;
+          return;
+        }
         let newMat = cache.get(oldMat);
         if (!newMat) {
           newMat = upgradeKiCadMaterial(oldMat);
           cache.set(oldMat, newMat);
         }
         obj.material = newMat;
-        // Enable clean soft shadows on opaque geometry (skip silkscreen/mask decals)
-        if (!newMat.transparent && !newMat.polygonOffset) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-        } else {
-          obj.receiveShadow = true;
-        }
+        // Fast selective shadows: only opaque bodies cast shadows; only PCB mask/FR4 receive shadows
+        const isMaskOrFr4 = maskMats.includes(newMat) || fr4Mats.includes(newMat);
+        obj.castShadow = !isSoftwareGL && !newMat.transparent && !newMat.polygonOffset;
+        obj.receiveShadow = !isSoftwareGL && isMaskOrFr4;
+        obj.matrixAutoUpdate = false;
+        obj.updateMatrix();
       });
       return clone;
     }
@@ -596,7 +612,7 @@
 
     // Load all 4 compressed KiCad 10 GLBs in parallel (Meshopt 3.96MB w/ automatic quantized fallback!)
     const loader = new GLTFLoader();
-    const V = 'v=20261204c';
+    const V = 'v=20261204d';
     const files = [
       { key: 'main',   base: './dol3-main-board',      label: 'Main Board (4L)' },
       { key: 'exp',    base: './dol3-expansion-board', label: 'Expansion Board (4L)' },
@@ -687,7 +703,7 @@
         for (const m of maskMats) {
           m.color.setHex(p.mask);
           m.roughness = p.rough;
-          m.clearcoat = p.clearcoat;
+          m.metalness = p.met;
         }
         for (const f of fr4Mats) {
           f.color.setHex(p.fr4);
