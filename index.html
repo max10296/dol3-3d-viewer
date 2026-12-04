@@ -206,12 +206,14 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const wrap = document.getElementById('canvas-wrap');
     const bar = document.getElementById('bar');
     const loaderEl = document.getElementById('loader');
     const loaderMsg = document.getElementById('loader-msg');
+    const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth < 768;
 
     // =========================================================================
     // PHOTOREALISTIC STUDIO RENDERER & 3-POINT LIGHTING RIG
@@ -223,13 +225,14 @@
     camera.position.set(105, 68, 105);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false; // Static shadow map: re-bake only when geometry moves!
     wrap.appendChild(renderer.domElement);
 
     // Subtle Studio IBL reflections for brushed gold pins, tin leads & clearcoat soldermask
@@ -244,7 +247,8 @@
     const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.85);
     keyLight.position.set(95, 165, 110);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
+    const shadowRes = isMobile ? 1024 : 2048;
+    keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     keyLight.shadow.camera.near = 20;
     keyLight.shadow.camera.far = 420;
     keyLight.shadow.camera.left = -95;
@@ -569,9 +573,10 @@
       cardAnimList.push({ holder, baseY: 0, sign: explodeDirSign });
     }
 
-    // Load all 4 real KiCad 10 GLBs (cache-busted so latest silkscreen always loads!)
+    // Load all 4 Meshopt-compressed KiCad 10 GLBs in parallel!
     const loader = new GLTFLoader();
-    const V = 'v=20261204a';
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const V = 'v=20261204b';
     const files = [
       { key: 'main',   url: `./dol3-main-board.glb?${V}`,      label: 'Main Board (4L)' },
       { key: 'exp',    url: `./dol3-expansion-board.glb?${V}`, label: 'Expansion Board (4L)' },
@@ -582,13 +587,14 @@
     let doneCount = 0;
 
     async function loadAll() {
-      for (const f of files) {
-        loaderMsg.textContent = `Loading ${f.label}… (${doneCount + 1}/4)`;
+      loaderMsg.textContent = 'Streaming compressed 3D PCB assemblies (4 boards in parallel)…';
+      await Promise.all(files.map(async f => {
         const gltf = await loader.loadAsync(f.url);
         loaded[f.key] = gltf.scene;
         doneCount++;
         bar.style.width = `${(doneCount / files.length) * 100}%`;
-      }
+        loaderMsg.textContent = `Loaded ${f.label} (${doneCount}/${files.length})`;
+      }));
 
       const mainMesh = makeBoardMesh(loaded.main);
       mainMesh.position.set(-MAIN_CX, 0, -MAIN_CZ);
@@ -609,12 +615,35 @@
       });
 
       loaderEl.classList.add('hidden');
+      refreshShadows();
+      requestRender();
     }
 
     loadAll().catch(err => {
       loaderMsg.textContent = 'Error loading 3D models: ' + err.message;
       console.error(err);
     });
+
+    // =========================================================================
+    // ON-DEMAND RENDERING + STATIC SHADOW CACHE (60 FPS MOBILE, 0% IDLE GPU)
+    // =========================================================================
+    let rafId = null;
+    let idleFrames = 0;
+    const prevCamPos = new THREE.Vector3();
+    const prevTarget = new THREE.Vector3();
+
+    function refreshShadows() {
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    function requestRender() {
+      idleFrames = 0;
+      if (!rafId) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
+    }
+
+    controls.addEventListener('change', requestRender);
 
     // =========================================================================
     // INTERACTIVE CONTROLS
@@ -629,6 +658,8 @@
       for (const c of cardAnimList) {
         c.holder.position.y = c.baseY + t * 22.0;
       }
+      refreshShadows();
+      requestRender();
     }
     explodeInput.addEventListener('input', updateExplode);
 
@@ -646,6 +677,7 @@
           f.color.setHex(p.fr4);
         }
         document.querySelectorAll('[data-mask]').forEach(b => b.classList.toggle('active', b === btn));
+        requestRender();
       });
     });
 
@@ -669,20 +701,29 @@
         t1: new THREE.Vector3(...v.tgt),
       };
       document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+      requestRender();
     }
     document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => goView(b.dataset.view)));
 
-    document.getElementById('vis-main').addEventListener('change', e => mainGroup.visible = e.target.checked);
-    document.getElementById('vis-exp').addEventListener('change', e => expPivot.visible = e.target.checked);
-    document.getElementById('vis-mcards').addEventListener('change', e => mainCardsGroup.visible = e.target.checked);
-    document.getElementById('vis-ecards').addEventListener('change', e => expCardsGroup.visible = e.target.checked);
-    document.getElementById('vis-standoffs').addEventListener('change', e => standoffsGroup.visible = e.target.checked);
+    const bindVis = (id, obj) => {
+      document.getElementById(id).addEventListener('change', e => {
+        obj.visible = e.target.checked;
+        refreshShadows();
+        requestRender();
+      });
+    };
+    bindVis('vis-main', mainGroup);
+    bindVis('vis-exp', expPivot);
+    bindVis('vis-mcards', mainCardsGroup);
+    bindVis('vis-ecards', expCardsGroup);
+    bindVis('vis-standoffs', standoffsGroup);
 
     const btnRot = document.getElementById('btn-rotate');
     btnRot.addEventListener('click', () => {
       controls.autoRotate = !controls.autoRotate;
       controls.autoRotateSpeed = 1.1;
       btnRot.classList.toggle('active', controls.autoRotate);
+      requestRender();
     });
 
     const btnTheme = document.getElementById('btn-theme');
@@ -692,6 +733,7 @@
       document.body.classList.toggle('light', lightMode);
       shadowFloor.material.opacity = lightMode ? 0.16 : 0.32;
       btnTheme.textContent = lightMode ? 'Dark Lab' : 'Studio Light';
+      requestRender();
     });
 
     const toggleHud = document.getElementById('toggle-hud');
@@ -702,10 +744,14 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      requestRender();
     });
 
-    function animate() {
-      requestAnimationFrame(animate);
+    function renderLoop() {
+      rafId = null;
+      prevCamPos.copy(camera.position);
+      prevTarget.copy(controls.target);
+
       if (camAnim) {
         camAnim.t = Math.min(1, camAnim.t + 0.055);
         const k = 1 - Math.pow(1 - camAnim.t, 3);
@@ -713,10 +759,20 @@
         controls.target.lerpVectors(camAnim.t0, camAnim.t1, k);
         if (camAnim.t >= 1) camAnim = null;
       }
+
       controls.update();
       renderer.render(scene, camera);
+
+      const moved = prevCamPos.distanceToSquared(camera.position) > 1e-7
+                 || prevTarget.distanceToSquared(controls.target) > 1e-7;
+      if (camAnim || controls.autoRotate || moved) {
+        idleFrames = 0;
+        rafId = requestAnimationFrame(renderLoop);
+      } else if (++idleFrames < 3) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
     }
-    animate();
+    requestRender();
   </script>
 </body>
 </html>
