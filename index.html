@@ -426,6 +426,17 @@
       return { key, mat: sharedMats.get(key) };
     }
 
+    // Dequantize KHR_mesh_quantization Int16/Int8 attributes to Float32 before matrix bake
+    function toFloat32Attr(attr) {
+      const arr = new Float32Array(attr.count * 3);
+      for (let i = 0; i < attr.count; i++) {
+        arr[i * 3]     = attr.getX(i);
+        arr[i * 3 + 1] = attr.getY(i);
+        arr[i * 3 + 2] = attr.getZ(i);
+      }
+      return new THREE.BufferAttribute(arr, 3);
+    }
+
     // Merge all 3D component primitives by PBR material -> cuts draw calls to ~8 per board!
     function buildMergedComponentTemplate(gltfScene) {
       gltfScene.scale.setScalar(1000);
@@ -436,15 +447,18 @@
         if (!obj.isMesh || !obj.material || !obj.geometry) return;
         const { key, mat } = getCompMaterial(obj.material);
         let g = obj.geometry.clone();
-        g.applyMatrix4(obj.matrixWorld);
         if (g.index) g = g.toNonIndexed();
-        // Keep strictly position + normal so mergeGeometries never mismatches attributes
-        for (const attr of Object.keys(g.attributes)) {
-          if (attr !== 'position' && attr !== 'normal') g.deleteAttribute(attr);
-        }
-        if (!g.attributes.normal) g.computeVertexNormals();
+        // Keep strictly Float32 position + normal so applyMatrix4 & mergeGeometries never truncate Int16!
+        const pos = toFloat32Attr(g.attributes.position);
+        const norm = g.attributes.normal ? toFloat32Attr(g.attributes.normal) : null;
+        const clean = new THREE.BufferGeometry();
+        clean.setAttribute('position', pos);
+        if (norm) clean.setAttribute('normal', norm);
+        g.dispose();
+        clean.applyMatrix4(obj.matrixWorld);
+        if (!norm) clean.computeVertexNormals();
         if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
-        buckets.get(key).geos.push(g);
+        buckets.get(key).geos.push(clean);
       });
 
       const group = new THREE.Group();
@@ -584,7 +598,7 @@
     // =========================================================================
     const gltfLoader = new GLTFLoader();
     const texLoader = new THREE.TextureLoader();
-    const V = 'v=20261204e';
+    const V = 'v=20261204f';
     const boardsMeta = [
       { key: 'main',   base: 'dol3-main-board',      label: 'Main Board (4L)' },
       { key: 'exp',    base: 'dol3-expansion-board', label: 'Expansion Board (4L)' },
