@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dol3 V2.1 Option 3 — Live Interactive 3D Hardware Assembly</title>
+  <style>
+    :root {
+      --bg1: #f8fafc; --bg2: #cbd5e1; --panel: rgba(255,255,255,0.92);
+      --border: rgba(15,23,42,0.14); --text: #0f172a; --muted: #475569;
+      --accent: #15803d; --accent2: #0284c7;
+    }
+    body.dark {
+      --bg1: #111827; --bg2: #060911; --panel: rgba(15,23,42,0.88);
+      --border: rgba(148,163,184,0.25); --text: #f1f5f9; --muted: #94a3b8;
+      --accent: #22c55e; --accent2: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 48% 36%, var(--bg1) 0%, var(--bg2) 100%);
+      color: var(--text);
+    }
+    #wrap { position: fixed; inset: 0; }
+    #header {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 16px; max-width: 420px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.16);
+    }
+    #header h1 { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    #header h1 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    #header p { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .badge {
+      font-size: 10px; font-weight: 600; padding: 2.5px 7px; border-radius: 99px;
+      background: rgba(34,197,94,0.14); color: var(--accent); border: 1px solid rgba(34,197,94,0.32);
+    }
+    .badge.blue { background: rgba(56,189,248,0.14); color: var(--accent2); border-color: rgba(56,189,248,0.32); }
+
+    #controls {
+      position: fixed; top: 14px; right: 14px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); border-radius: 12px; padding: 12px 14px; width: 262px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.16); max-height: calc(100vh - 28px); overflow-y: auto;
+    }
+    .sec { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); margin: 11px 0 6px; }
+    .sec:first-child { margin-top: 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn {
+      background: rgba(148,163,184,0.14); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: rgba(56,189,248,0.18); border-color: var(--accent2); }
+    .btn.active { background: rgba(34,197,94,0.18); border-color: var(--accent); color: var(--accent); }
+    .slider-row { display: flex; align-items: center; gap: 8px; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .sval { font-size: 11px; font-weight: 700; min-width: 34px; text-align: right; color: var(--accent2); }
+    label.chk { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3.5px 0; cursor: pointer; }
+    label.chk input { accent-color: var(--accent); width: 14px; height: 14px; }
+    #hint {
+      position: fixed; bottom: 14px; left: 14px; z-index: 10;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+      padding: 6px 13px; font-size: 11px; color: var(--muted);
+    }
+    #loader {
+      position: fixed; inset: 0; z-index: 50; background: #0b101b; color: #f8fafc;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      transition: opacity 0.3s;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    #status { position: fixed; bottom: 10px; right: 14px; font-size: 10px; color: #64748b; z-index: 10; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loader">
+    <div style="font-size:18px;font-weight:700">Dol3 V2.1 Option 3 — Live 3D Assembly</div>
+    <div id="lmsg" style="font-size:12.5px;color:#94a3b8">Loading KiCad 10.0 Stable 3D assemblies…</div>
+  </div>
+  <div id="wrap"></div>
+  <div id="header">
+    <h1><span class="dot"></span>Dol3 V2.1 Option 3 — Interactive 3D Fit Check</h1>
+    <p>10 mm KF301 Back-Edge Motor Terminals (+2.4 mm gap) + 2×03 Right-Angle Servo Header (+7.3 mm gap) | Real KiCad 10.0 GLBs + Mated Plugs</p>
+    <div class="badges">
+      <span class="badge">Strict 0 ERC / 0 DRC</span>
+      <span class="badge blue">+2.40 mm Driver Gap</span>
+      <span class="badge">+7.32 mm Servo Gap</span>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="sec">Exploded View</div>
+    <div class="slider-row">
+      <input type="range" id="explode" min="0" max="100" value="0" />
+      <span class="sval" id="eval">0%</span>
+    </div>
+
+    <div class="sec">Camera Views</div>
+    <div class="grid2">
+      <button class="btn active" data-view="hero">Hero Iso</button>
+      <button class="btn" data-view="side">Side Gaps</button>
+      <button class="btn" data-view="back">Back Exits</button>
+      <button class="btn" data-view="top">Top-Down</button>
+      <button class="btn" data-view="led">LED Clearance</button>
+      <button class="btn" data-view="stack">Full 8-Card</button>
+    </div>
+
+    <div class="sec">Visibility &amp; Harness Check</div>
+    <label class="chk"><input type="checkbox" id="chk-plugs" checked /> Mated Servo Plugs &amp; Motor Wires</label>
+    <label class="chk"><input type="checkbox" id="chk-exp" /> Show Expansion Board (8 Cards)</label>
+    <label class="chk"><input type="checkbox" id="chk-rotate" /> Auto-Rotate</label>
+    <label class="chk"><input type="checkbox" id="chk-dark" /> Dark Studio</label>
+  </div>
+
+  <div id="hint">Left-drag: Rotate &nbsp;|&nbsp; Right-drag: Pan &nbsp;|&nbsp; Scroll: Zoom</div>
+  <div id="status">LOADING</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+    const params = new URLSearchParams(location.search);
+    const shotMode = params.get('shot') || '';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.5, 2000);
+    camera.position.set(112, 68, 92);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !shotMode, preserveDrawingBuffer: Boolean(shotMode) });
+    if (shotMode) scene.background = new THREE.Color(0xe5ecf4);
+    renderer.setPixelRatio(shotMode ? 1 : Math.min(window.devicePixelRatio, 1.75));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;';
+    document.body.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.65;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.75));
+    const key = new THREE.DirectionalLight(0xfffcf5, 1.75);
+    key.position.set(110, 170, 100);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xdbeafe, 0.90);
+    fill.position.set(-100, 90, -110);
+    scene.add(fill);
+
+    const controls = shotMode ? null : new OrbitControls(camera, renderer.domElement);
+    if (controls) {
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.target.set(16, 15, 0);
+    }
+
+    const MAIN_CX = 140.0, MAIN_CZ = 115.0, GAP_Y = 11.04;
+    const SLOT_ZS = [93.27, 107.27, 121.27, 135.27];
+
+    const assembly = new THREE.Group();
+    scene.add(assembly);
+    const mainGroup = new THREE.Group();
+    assembly.add(mainGroup);
+    const expPivot = new THREE.Group();
+    expPivot.rotation.z = Math.PI;
+    expPivot.position.y = -GAP_Y;
+    expPivot.visible = false;
+    assembly.add(expPivot);
+
+    const cardAnimList = [];
+    const harnessGroups = [];
+
+    // Realistic Mated 3-Pin RC Servo Plugs (2x DuPont housings + 3-color ribbon wires) & Motor Wires!
+    function createDriverWires() {
+      const g = new THREE.Group();
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      const blkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+      // In card local coords (before mount rotation): J2 wire ports are at X=100, Z_up=4.8, Y_pcb=83.4 & 88.48 -> Three.js local (x, y_up, z_pcb)
+      // Wait: KiCad GLB (scale 1000) puts PCB at X=[100..136], Y=[0..1.6], Z=[80..99]!
+      // Wire ports on KF301 are at X=100 (exiting -X), Y=1.6+3.2=4.8, Z=83.4 & 88.48!
+      for (const [zPos, mat] of [[83.4, redMat], [88.48, blkMat]]) {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 16, 12), mat);
+        cyl.rotation.z = Math.PI / 2;
+        cyl.position.set(100 - 8, 4.8, zPos);
+        g.add(cyl);
+      }
+      return g;
+    }
+
+    function createServoPlugs() {
+      const g = new THREE.Group();
+      const plugMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+      const wColors = [0xf59e0b, 0xdc2626, 0x451a03]; // Signal (Orange), +V (Red), GND (Brown)
+      // On Servo Card GLB: 2x03 R/A pins exit straight -X from X=100, at Z=[82.42, 84.96, 87.50], two rows Y=1.6+1.27=2.87 & Y=1.6+3.81=5.41
+      for (const yRow of [2.87, 5.41]) {
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(14.0, 2.45, 7.62), plugMat);
+        housing.position.set(100 - 7.5, yRow, 84.96);
+        g.add(housing);
+        wColors.forEach((hex, idx) => {
+          const wMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 });
+          const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 12, 10), wMat);
+          wire.rotation.z = Math.PI / 2;
+          wire.position.set(100 - 20.0, yRow, 87.50 - idx * 2.54);
+          g.add(wire);
+        });
+      }
+      return g;
+    }
+
+    function mountCard(template, type, parent, slotPin1X_rel, slotCenterZ_rel, sign) {
+      const holder = new THREE.Group();
+      const inst = template.clone(true);
+      const harness = type === 'servo' ? createServoPlugs() : createDriverWires();
+      inst.add(harness);
+      harnessGroups.push(harness);
+      inst.rotation.order = 'XYZ';
+      inst.rotation.set(-Math.PI / 2, Math.PI, 0);
+      inst.position.set(slotPin1X_rel + 132.44, 111.64, slotCenterZ_rel + 4.14);
+      holder.add(inst);
+      parent.add(holder);
+      cardAnimList.push({ holder, baseY: 0, sign });
+    }
+
+    const loader = new GLTFLoader();
+    async function loadGLB(url) {
+      const g = await loader.loadAsync(url);
+      g.scene.scale.setScalar(1000);
+      g.scene.updateMatrixWorld(true);
+      // Merge meshes by material -> cuts 13,800+ draw calls down to ~10 per board (60 FPS everywhere!)
+      const buckets = new Map();
+      g.scene.traverse(obj => {
+        if (!obj.isMesh || !obj.geometry || !obj.material) return;
+        const m = obj.material;
+        const c = m.color || { r: 0.5, g: 0.5, b: 0.5 };
+        const key = `${Math.round(c.r*50)}_${Math.round(c.g*50)}_${Math.round(c.b*50)}_${Math.round((m.metalness||0)*10)}_${Math.round((m.roughness||0.5)*10)}`;
+        let geo = obj.geometry.clone();
+        if (geo.index) geo = geo.toNonIndexed();
+        geo.applyMatrix4(obj.matrixWorld);
+        if (!geo.attributes.normal) geo.computeVertexNormals();
+        // Keep only position + normal so mergeGeometries never fails on mismatched uv/color attributes
+        const clean = new THREE.BufferGeometry();
+        clean.setAttribute('position', geo.attributes.position);
+        clean.setAttribute('normal', geo.attributes.normal);
+        geo.dispose();
+        if (!buckets.has(key)) {
+          buckets.set(key, {
+            mat: new THREE.MeshStandardMaterial({
+              color: m.color ? m.color.clone() : new THREE.Color(0x888888),
+              metalness: typeof m.metalness === 'number' ? m.metalness : 0.1,
+              roughness: typeof m.roughness === 'number' ? m.roughness : 0.45,
+            }),
+            geos: [],
+          });
+        }
+        buckets.get(key).geos.push(clean);
+      });
+      const mergedRoot = new THREE.Group();
+      for (const { mat, geos } of buckets.values()) {
+        const mg = mergeGeometries(geos, false);
+        geos.forEach(x => x.dispose());
+        if (mg) mergedRoot.add(new THREE.Mesh(mg, mat));
+      }
+      return mergedRoot;
+    }
+
+    const VIEWS = {
+      hero:  { pos: [118, 66, 94],   tgt: [18, 15, 0] },
+      side:  { pos: [132, 22, 6],    tgt: [22, 14, 0] },
+      back:  { pos: [122, 42, -58],  tgt: [22, 15, 0] },
+      top:   { pos: [24, 158, 4],    tgt: [18, 10, 0] },
+      led:   { pos: [65, 36, 98],    tgt: [16, 12, 24] },
+      stack: { pos: [135, 68, 120],  tgt: [10, -4, 0] },
+    };
+
+    function setView(name) {
+      const v = VIEWS[name] || VIEWS.hero;
+      camera.position.set(...v.pos);
+      if (controls) controls.target.set(...v.tgt);
+      camera.lookAt(...v.tgt);
+      if (controls) controls.update();
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+    }
+
+    Promise.all([
+      loadGLB('./dol3-main-board-v2.glb'),
+      loadGLB('./dol3-expansion-board-v2.glb'),
+      loadGLB('./dol3-driver-card-v2.1-option3.glb'),
+      loadGLB('./dol3-servo-card-v2.1-option3.glb'),
+    ]).then(([mainB, expB, drvB, srvB]) => {
+      mainB.position.set(-MAIN_CX, 0, -MAIN_CZ);
+      mainGroup.add(mainB);
+
+      expB.position.set(-MAIN_CX, 0, -MAIN_CZ);
+      expPivot.add(expB);
+
+      // Main Board: 3x Driver + 1x Servo (matching Mike's real setup!)
+      const mainTypes = ['driver', 'driver', 'servo', 'driver'];
+      SLOT_ZS.forEach((zAbs, i) => {
+        const t = mainTypes[i];
+        mountCard(t === 'servo' ? srvB : drvB, t, mainGroup, 147.0 - MAIN_CX, zAbs - MAIN_CZ, +1);
+      });
+
+      // Expansion Board: 2x Driver + 2x Servo
+      const expTypes = ['driver', 'driver', 'servo', 'servo'];
+      SLOT_ZS.forEach((zAbs, i) => {
+        const t = expTypes[i];
+        mountCard(t === 'servo' ? srvB : drvB, t, expPivot, 105.0 - MAIN_CX, zAbs - MAIN_CZ, +1);
+      });
+
+      document.getElementById('loader').style.display = 'none';
+
+      if (shotMode) {
+        if (shotMode === 'stack') {
+          expPivot.visible = true;
+          document.getElementById('chk-exp').checked = true;
+        }
+        if (shotMode === 'harness') {
+          setView('back');
+        } else {
+          setView(shotMode);
+        }
+        document.getElementById('controls').style.display = 'none';
+        document.getElementById('hint').style.display = 'none';
+        renderer.render(scene, camera);
+        document.getElementById('status').textContent = `READY tris=${renderer.info.render.triangles}`;
+      } else {
+        setView('hero');
+      }
+    }).catch(e => {
+      document.getElementById('lmsg').textContent = 'Load error: ' + e.message;
+    });
+
+    document.querySelectorAll('[data-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.view;
+        if (v === 'stack') {
+          expPivot.visible = true;
+          document.getElementById('chk-exp').checked = true;
+        }
+        setView(v);
+      });
+    });
+
+    const expSlider = document.getElementById('explode');
+    expSlider.addEventListener('input', () => {
+      const t = Number(expSlider.value) / 100;
+      document.getElementById('eval').textContent = `${expSlider.value}%`;
+      expPivot.position.y = -GAP_Y - t * 28;
+      cardAnimList.forEach(c => { c.holder.position.y = c.baseY + t * 22; });
+    });
+
+    document.getElementById('chk-plugs').addEventListener('change', e => {
+      harnessGroups.forEach(h => { h.visible = e.target.checked; });
+    });
+    document.getElementById('chk-exp').addEventListener('change', e => {
+      expPivot.visible = e.target.checked;
+    });
+    document.getElementById('chk-rotate').addEventListener('change', e => {
+      controls.autoRotate = e.target.checked;
+      controls.autoRotateSpeed = 1.4;
+    });
+    document.getElementById('chk-dark').addEventListener('change', e => {
+      document.body.classList.toggle('dark', e.target.checked);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    if (!shotMode) animate();
+  </script>
+</body>
+</html>
